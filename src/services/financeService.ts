@@ -21,6 +21,16 @@ import {
     type PaymentInput,
     type WaiverInput,
 } from "../domain/operations";
+import {
+    addRuleFine,
+    cancelRuleFine,
+    recordFinePayment,
+    reverseFineEvent,
+    waiveFine,
+    type FinePaymentInput,
+    type FineWaiverInput,
+    type RuleFineInput,
+} from "../domain/fineOperations";
 import type { DeletedMemberRecord, FinancialState, MandalSetup } from "../domain/types";
 import { KEYS } from "../storage/keys";
 import { loadFinancialState, mutateFinancialState, readSetup } from "../storage/repository";
@@ -85,6 +95,30 @@ export const submitWaiver = (input: WaiverInput) =>
 
 export const submitWaiverReversal = (waiverId: string, reason: string) =>
     mutateFinancialState("reverse-waiver", (state) => ({ state: reverseWaiver(state, waiverId, reason, Date.now()), result: true }));
+
+export const submitRuleFine = (input: RuleFineInput) =>
+    mutateFinancialState("rule-fine", (state) => {
+        const result = addRuleFine(state, input, Date.now());
+        return { state: result.state, result: { fine: result.fine, duplicate: result.duplicate } };
+    });
+
+export const submitFinePayment = (input: FinePaymentInput) =>
+    mutateFinancialState("fine-payment", (state) => {
+        const result = recordFinePayment(state, input, Date.now());
+        return { state: result.state, result: { event: result.event, duplicate: result.duplicate } };
+    });
+
+export const submitFineWaiver = (input: FineWaiverInput) =>
+    mutateFinancialState("fine-waiver", (state) => {
+        const result = waiveFine(state, input, Date.now());
+        return { state: result.state, result: { event: result.event, duplicate: result.duplicate } };
+    });
+
+export const submitFineEventReversal = (fineId: string, eventId: string, reason: string) =>
+    mutateFinancialState("fine-reverse", (state) => ({ state: reverseFineEvent(state, fineId, eventId, reason, Date.now()), result: true }));
+
+export const submitFineCancellation = (fineId: string, reason: string) =>
+    mutateFinancialState("fine-cancel", (state) => ({ state: cancelRuleFine(state, fineId, reason, Date.now()), result: true }));
 
 export const submitMemberDetails = (memberId: string, details: { name: string; mobile: string }) =>
     mutateFinancialState("member-details", (state) => ({ state: updateMemberDetails(state, memberId, details, Date.now()), result: true }));

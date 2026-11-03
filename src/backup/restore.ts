@@ -80,6 +80,7 @@ export const applyRestore = async (
         const incoming: FinancialState = {
             ...backup.data,
             waivers: backup.data.waivers ?? [],
+            fines: backup.data.fines ?? [],
             auditLog: [
                 ...(backup.data.auditLog ?? []),
                 {
@@ -103,6 +104,7 @@ export const applyRestore = async (
             [KEYS.waivers]: JSON.stringify(incoming.waivers),
             [KEYS.auditLog]: JSON.stringify(incoming.auditLog),
             [KEYS.settings]: JSON.stringify(plan.settings),
+            [KEYS.fines]: JSON.stringify(incoming.fines),
             [KEYS.schemaVersion]: String(CURRENT_SCHEMA_VERSION),
         });
         return { snapshotId: snapshot.id };

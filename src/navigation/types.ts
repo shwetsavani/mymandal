@@ -7,6 +7,7 @@ export type RootStackParamList = {
     Members: undefined;
     AddMember: undefined;
     EditMember: { memberId: string };
+    RuleFines: undefined;
     History: undefined;
     Reports: undefined;
     Export: undefined;

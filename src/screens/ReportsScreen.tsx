@@ -3,6 +3,7 @@ import React, { useMemo, useState } from "react";
 
 import { currentIstMonth, formatIstDateTime, istParts } from "../domain/calendar";
 import { paymentAmountPaise, sumSummaries } from "../domain/financeEngine";
+import { computeFine, sumFines } from "../domain/fines";
 import { summarize } from "../domain/operations";
 import { isPaymentValid } from "../domain/types";
 import { useStrings } from "../localization/strings";
@@ -32,7 +33,8 @@ export default function ReportsScreen() {
             if (parts.year !== year) continue;
             cashByCollectionMonth.set(parts.month, (cashByCollectionMonth.get(parts.month) ?? 0) + paymentAmountPaise(p));
         }
-        return { yearTotals: sumSummaries(summaries), byMonth, cashByCollectionMonth: [...cashByCollectionMonth.entries()].sort((a, b) => a[0] - b[0]) };
+        const fines = sumFines(state.fines.filter((f) => istParts(f.brokenAt).year === year).map((f) => computeFine(f, asOf)));
+        return { yearTotals: sumSummaries(summaries), byMonth, fines, cashByCollectionMonth: [...cashByCollectionMonth.entries()].sort((a, b) => a[0] - b[0]) };
     }, [state, year, asOf]);
 
     if (error) return <DataErrorView error={error} onRetry={reload} />;
@@ -50,6 +52,16 @@ export default function ReportsScreen() {
             <TotalsCard title={s.reports.yearTotal} figures={report.yearTotals}>
                 <Row label={s.reports.penaltyFund} value={money(report.yearTotals.penaltyCollectedPaise)} strong />
             </TotalsCard>
+
+            {report.fines.count > 0 ? (
+                <Card title={s.fines.title}>
+                    <Row label={s.fines.fine} value={money(report.fines.finePaise)} />
+                    <Row label={s.fines.lateCharges} value={money(report.fines.lateChargedPaise)} />
+                    {report.fines.waivedPaise > 0 ? <Row label={s.fines.waived} value={money(report.fines.waivedPaise)} /> : null}
+                    <Row label={s.fines.outstanding} value={money(report.fines.outstandingPaise)} tone={report.fines.outstandingPaise > 0 ? "danger" : "success"} />
+                    <Row label={s.reports.fineFund} value={money(report.fines.collectedPaise)} strong />
+                </Card>
+            ) : null}
 
             <Card title={s.reports.byObligationMonth}>
                 {report.byMonth.map(({ month, totals }) => (

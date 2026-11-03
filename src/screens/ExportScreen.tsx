@@ -6,7 +6,7 @@ import React, { useState } from "react";
 import { Alert, View } from "react-native";
 
 import { addMonths, currentIstMonth, type YearMonth } from "../domain/calendar";
-import { buildObligationCsv, buildReportHtml, buildTransactionCsv, type ExportScope } from "../export/exportBuilders";
+import { buildFineCsv, buildObligationCsv, buildReportHtml, buildTransactionCsv, type ExportScope } from "../export/exportBuilders";
 import { useStrings } from "../localization/strings";
 import type { Nav } from "../navigation/types";
 import { readSetup } from "../storage/repository";
@@ -80,6 +80,11 @@ export default function ExportScreen() {
                 label={s.export.transactionsCsv}
                 busy={busy === "t"}
                 onPress={() => share("t", () => writeCsv(`my-mandal-transactions-${fileStamp}.csv`, buildTransactionCsv(state, scope, Date.now(), s)))}
+            />
+            <Button
+                label={s.export.finesCsv}
+                busy={busy === "f"}
+                onPress={() => share("f", () => writeCsv(`my-mandal-rule-fines-${fileStamp}.csv`, buildFineCsv(state, scope, Date.now(), s)))}
             />
             <Button
                 variant="secondary"

@@ -15,6 +15,7 @@ const RAW_KEYS = [
     KEYS.waivers,
     KEYS.auditLog,
     KEYS.settings,
+    KEYS.fines,
     KEYS.schemaVersion,
     KEYS.journal,
     KEYS.premigrationSnapshot,

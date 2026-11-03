@@ -1,5 +1,6 @@
 import { addMonths, compareYearMonth, currentIstMonth, istInstant, monthIndex, toMillis, type YearMonth } from "./calendar";
 import { computeObligation, hasExplicitAllocation, paymentAmountPaise, type ObligationSummary } from "./financeEngine";
+import { computeFine, type FineSummary } from "./fines";
 import { installmentForMonth, memberObligationStart, pendingInstallmentChange, promotePendingInstallment } from "./installments";
 import { isValidPaise, paiseToRupees, type Paise } from "./money";
 import {
@@ -30,15 +31,15 @@ export class FinanceError extends Error {
 }
 
 export const MAX_ADVANCE_MONTHS = 12;
-const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+export const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
-const audit = (entry: Omit<AuditEntry, "id" | "at">, now: number): AuditEntry => ({
+export const audit = (entry: Omit<AuditEntry, "id" | "at">, now: number): AuditEntry => ({
     id: newId(),
     at: new Date(now).toISOString(),
     ...entry,
 });
 
-const requireReason = (reason: string): string => {
+export const requireReason = (reason: string): string => {
     const trimmed = reason.trim();
     if (trimmed.length < 3) {
         throw new FinanceError("reason_required", "Please enter a reason (at least 3 characters).");
@@ -701,7 +702,7 @@ export const cancelInstallmentChange = (state: FinancialState, memberId: string,
     };
 };
 
-export type ClosureCheck = { canClose: boolean; blocking: ObligationSummary[]; lastMonth: YearMonth };
+export type ClosureCheck = { canClose: boolean; blocking: ObligationSummary[]; blockingFines: FineSummary[]; lastMonth: YearMonth };
 
 export const checkMembershipClosure = (state: FinancialState, memberId: string, now: number): ClosureCheck => {
     findMember(state, memberId);
@@ -709,9 +710,13 @@ export const checkMembershipClosure = (state: FinancialState, memberId: string, 
     const own = generated.obligations.filter((o) => o.memberId === memberId);
     const summaries = own.map((o) => summarize(generated, o, now));
     const blocking = summaries.filter((s) => s.totalOutstandingPaise > 0 || !s.reliable || s.issues.length > 0);
+    const blockingFines = generated.fines
+        .filter((f) => f.memberId === memberId)
+        .map((f) => computeFine(f, now))
+        .filter((f) => f.outstandingPaise > 0 || f.status === "needs_review");
     const current = currentIstMonth(now);
     const lastMonth = own.reduce<YearMonth>((max, o) => (compareYearMonth(o, max) > 0 ? { year: o.year, month: o.month } : max), current);
-    return { canClose: blocking.length === 0, blocking, lastMonth };
+    return { canClose: blocking.length === 0 && blockingFines.length === 0, blocking, blockingFines, lastMonth };
 };
 
 /**
@@ -725,7 +730,7 @@ export const closeMembership = (state: FinancialState, memberId: string, reason:
     const generated = generateObligations(state, now).state;
     const check = checkMembershipClosure(generated, memberId, now);
     if (!check.canClose) {
-        throw new FinanceError("dues_outstanding", "All months must be settled or waived before closing this membership.");
+        throw new FinanceError("dues_outstanding", "All months and rule fines must be settled or waived before closing this membership.");
     }
     const nowIso = new Date(now).toISOString();
     const next = replaceMember(generated, {
@@ -834,6 +839,7 @@ export type MemberDeletionPreview = {
     paymentCount: number;
     receivedPaise: Paise;
     waiverCount: number;
+    fineCount: number;
 };
 
 export const previewMemberDeletion = (state: FinancialState, memberId: string): MemberDeletionPreview => {
@@ -845,13 +851,14 @@ export const previewMemberDeletion = (state: FinancialState, memberId: string): 
         paymentCount: payments.length,
         receivedPaise: payments.filter((p) => p.status !== "reversed").reduce((sum, p) => sum + paymentAmountPaise(p), 0),
         waiverCount: state.waivers.filter((w) => w.memberId === memberId).length,
+        fineCount: state.fines.filter((f) => f.memberId === memberId).length,
     };
 };
 
 /**
- * Permanently removes a member with all of their obligations, payments and
- * waivers. The removed records are returned so the caller can keep them for
- * undo; the audit log keeps a summary of what was removed.
+ * Permanently removes a member with all of their obligations, payments,
+ * waivers and rule fines. The removed records are returned so the caller can
+ * keep them for undo; the audit log keeps a summary of what was removed.
  */
 export const deleteMemberPermanently = (
     state: FinancialState,
@@ -867,7 +874,9 @@ export const deleteMemberPermanently = (
         obligations: state.obligations.filter((o) => o.memberId === memberId),
         payments: state.payments.filter((p) => p.memberId === memberId),
         waivers: state.waivers.filter((w) => w.memberId === memberId),
+        fines: state.fines.filter((f) => f.memberId === memberId),
     };
+    const removedFines = removed.fines ?? [];
     return {
         state: {
             ...state,
@@ -875,13 +884,14 @@ export const deleteMemberPermanently = (
             obligations: removed.obligations.length > 0 ? state.obligations.filter((o) => o.memberId !== memberId) : state.obligations,
             payments: removed.payments.length > 0 ? state.payments.filter((p) => p.memberId !== memberId) : state.payments,
             waivers: removed.waivers.length > 0 ? state.waivers.filter((w) => w.memberId !== memberId) : state.waivers,
+            fines: removedFines.length > 0 ? state.fines.filter((f) => f.memberId !== memberId) : state.fines,
             auditLog: [
                 ...state.auditLog,
                 audit(
                     {
                         action: "member_deleted",
                         memberId,
-                        details: `${preview.member.name}: removed ${preview.obligationCount} month(s), ${preview.paymentCount} payment(s) (${preview.receivedPaise}p received), ${preview.waiverCount} waiver(s)`,
+                        details: `${preview.member.name}: removed ${preview.obligationCount} month(s), ${preview.paymentCount} payment(s) (${preview.receivedPaise}p received), ${preview.waiverCount} waiver(s), ${preview.fineCount} rule fine(s)`,
                     },
                     now
                 ),
@@ -898,7 +908,8 @@ export const restoreDeletedMember = (state: FinancialState, record: DeletedMembe
         state.members.some((m) => m.id === record.member.id) ||
         taken(state.obligations.map((o) => o.id), record.obligations) ||
         taken(state.payments.map((p) => p.id), record.payments) ||
-        taken(state.waivers.map((w) => w.id), record.waivers)
+        taken(state.waivers.map((w) => w.id), record.waivers) ||
+        taken(state.fines.map((f) => f.id), record.fines ?? [])
     ) {
         throw new FinanceError("restore_conflict", "This member's records already exist.");
     }
@@ -912,6 +923,7 @@ export const restoreDeletedMember = (state: FinancialState, record: DeletedMembe
         obligations: [...state.obligations, ...record.obligations],
         payments: [...state.payments, ...record.payments],
         waivers: [...state.waivers, ...record.waivers],
+        fines: record.fines?.length ? [...state.fines, ...record.fines] : state.fines,
         auditLog: [
             ...state.auditLog,
             audit({ action: "member_restored", memberId: record.member.id, details: `${record.member.name} restored from deletion ${record.id}` }, now),

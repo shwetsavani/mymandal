@@ -5,6 +5,7 @@ export const KEYS = {
     waivers: "mandal_waivers",
     auditLog: "mandal_audit_log",
     settings: "mandal_settings",
+    fines: "mandal_rule_fines",
     setup: "mandal_setup",
     schemaVersion: "mandal_schema_version",
     journal: "mandal_write_journal",

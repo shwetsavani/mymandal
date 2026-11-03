@@ -84,7 +84,7 @@ describe("restore", () => {
         await seedLegacyStorage();
         await runMigrations();
         const empty = buildBackup({
-            state: { members: [], obligations: [], payments: [], waivers: [], auditLog: [], settings: {} },
+            state: { members: [], obligations: [], payments: [], waivers: [], auditLog: [], settings: {}, fines: [] },
             setup: null,
             appVersion: "1.1.0",
             schemaVersion: 2,

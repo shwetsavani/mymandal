@@ -1,5 +1,6 @@
-import { formatIstDateTime } from "../domain/calendar";
+import { formatIstDate, formatIstDateTime, istParts } from "../domain/calendar";
 import { paymentAmountPaise, sumSummaries, type ObligationSummary } from "../domain/financeEngine";
+import { computeFine, sumFines, type FineSummary } from "../domain/fines";
 import { formatPaise, paiseToPlain } from "../domain/money";
 import { summarize } from "../domain/operations";
 import type { FinancialState, MonthlyObligation } from "../domain/types";
@@ -219,6 +220,73 @@ export const buildTransactionCsv = (state: FinancialState, scope: ExportScope, a
     return CSV_BOM + lines.join("\r\n");
 };
 
+export const scopeFines = (state: FinancialState, scope: ExportScope, asOf: number) => {
+    const names = new Map(state.members.map((m) => [m.id, m.name]));
+    return state.fines
+        .filter((fine) => {
+            const p = istParts(fine.brokenAt);
+            return inScope(scope, { year: p.year, month: p.month });
+        })
+        .sort((a, b) => Date.parse(a.brokenAt) - Date.parse(b.brokenAt))
+        .map((fine) => ({ fine, summary: computeFine(fine, asOf), member: names.get(fine.memberId) ?? fine.memberId }));
+};
+
+const fineStatus = (s: AppStrings, status: FineSummary["status"]) => (status === "cancelled" ? s.fines.cancelled : s.status[status]);
+
+/** One row per rule fine (scoped by the date the rule was broken) plus a total row; cancelled fines add nothing. */
+export const buildFineCsv = (state: FinancialState, scope: ExportScope, asOf: number, s: AppStrings): string => {
+    const rows = scopeFines(state, scope, asOf);
+    const header = [
+        "Member",
+        s.fines.rule,
+        s.fines.brokenOn,
+        "Pay by",
+        "Status",
+        s.fines.fine,
+        s.fines.lateCharges,
+        s.fines.collected,
+        s.fines.waived,
+        s.fines.outstanding,
+        "As of (India time)",
+    ].map(csvText);
+    const lines = [csvLine(header)];
+    const asOfText = formatIstDateTime(asOf);
+    for (const { fine, summary, member } of rows) {
+        lines.push(
+            csvLine([
+                csvText(member),
+                csvText(fine.reason),
+                csvText(formatIstDate(fine.brokenAt)),
+                csvText(formatIstDate(summary.dueDate)),
+                csvText(fineStatus(s, summary.status)),
+                csvMoney(summary.status === "cancelled" ? 0 : summary.finePaise),
+                csvMoney(summary.lateChargedPaise),
+                csvMoney(summary.collectedPaise),
+                csvMoney(summary.waivedPaise),
+                csvMoney(summary.outstandingPaise),
+                csvText(asOfText),
+            ])
+        );
+    }
+    const t = sumFines(rows.map((r) => r.summary));
+    lines.push(
+        csvLine([
+            csvText(s.money.total),
+            csvText(""),
+            csvText(""),
+            csvText(""),
+            csvText(""),
+            csvMoney(t.finePaise),
+            csvMoney(t.lateChargedPaise),
+            csvMoney(t.collectedPaise),
+            csvMoney(t.waivedPaise),
+            csvMoney(t.outstandingPaise),
+            csvText(asOfText),
+        ])
+    );
+    return CSV_BOM + lines.join("\r\n");
+};
+
 export const buildReportHtml = (params: {
     state: FinancialState;
     scope: ExportScope;
@@ -247,6 +315,21 @@ export const buildReportHtml = (params: {
 <td>${r.type === "waiver" ? `${m(r.waivedPrincipalPaise)} / ${m(r.waivedPenaltyPaise)}` : ""}</td><td>${e(r.status)}</td><td>${e(r.reason)}</td></tr>`
         )
         .join("");
+    const fines = scopeFines(state, scope, asOf);
+    const ft = sumFines(fines.map((x) => x.summary));
+    const fineSection =
+        fines.length === 0
+            ? ""
+            : `<h2>${e(s.fines.title)}</h2>
+<table><tr><th>Member</th><th>${e(s.fines.rule)}</th><th>${e(s.fines.brokenOn)}</th><th>Status</th><th>${e(s.fines.fine)}</th><th>${e(s.fines.lateCharges)}</th><th>${e(s.fines.collected)}</th><th>${e(s.fines.waived)}</th><th>${e(s.fines.outstanding)}</th></tr>
+${fines
+    .map(
+        ({ fine, summary, member }) => `<tr class="${summary.status === "cancelled" ? "rev" : ""}"><td>${e(member)}</td><td>${e(fine.reason)}</td><td>${e(formatIstDate(fine.brokenAt))}</td><td>${e(fineStatus(s, summary.status))}</td>
+<td>${m(summary.finePaise)}</td><td>${m(summary.lateChargedPaise)}</td><td>${m(summary.collectedPaise)}</td><td>${m(summary.waivedPaise)}</td><td><b>${m(summary.outstandingPaise)}</b></td></tr>`
+    )
+    .join("")}
+<tr class="sum"><td>${e(s.money.total)}</td><td></td><td></td><td></td><td>${m(ft.finePaise)}</td><td>${m(ft.lateChargedPaise)}</td><td>${m(ft.collectedPaise)}</td><td>${m(ft.waivedPaise)}</td><td>${m(ft.outstandingPaise)}</td></tr>
+</table>`;
     return `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
 body{font-family:'Noto Sans Gujarati','Noto Sans',sans-serif;font-size:10px;color:#1A2639}
 h1{font-size:18px;margin:0}h2{font-size:14px;margin-top:18px}
@@ -272,5 +355,6 @@ ${obligationRows}</table>
 <h2>Transactions</h2>
 <table><tr><th>Type</th><th>Member</th><th>Obligation month</th><th>Date</th><th>Amount</th><th>${e(s.money.installment)}</th><th>${e(s.money.penalty)}</th><th>Waived</th><th>Status</th><th>Reason / note</th></tr>
 ${txRows}</table>
+${fineSection}
 </body></html>`;
 };

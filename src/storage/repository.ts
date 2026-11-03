@@ -9,19 +9,21 @@ const COLLECTION_KEYS = {
     waivers: KEYS.waivers,
     auditLog: KEYS.auditLog,
     settings: KEYS.settings,
+    fines: KEYS.fines,
 } as const satisfies Record<keyof FinancialState, string>;
 
 /** Reads all financial collections. Throws StorageReadError on corrupt data. */
 export const readFinancialStateUnlocked = async (): Promise<FinancialState> => {
-    const [members, obligations, payments, waivers, auditLog, settings] = await Promise.all([
+    const [members, obligations, payments, waivers, auditLog, settings, fines] = await Promise.all([
         readArray<FinancialState["members"][number]>(KEYS.members),
         readArray<FinancialState["obligations"][number]>(KEYS.obligations),
         readArray<FinancialState["payments"][number]>(KEYS.payments),
         readArray<FinancialState["waivers"][number]>(KEYS.waivers),
         readArray<FinancialState["auditLog"][number]>(KEYS.auditLog),
         readObject<FinancialState["settings"]>(KEYS.settings, {}),
+        readArray<FinancialState["fines"][number]>(KEYS.fines),
     ]);
-    return { members, obligations, payments, waivers, auditLog, settings };
+    return { members, obligations, payments, waivers, auditLog, settings, fines };
 };
 
 export const loadFinancialState = (): Promise<FinancialState> => withStorageLock(readFinancialStateUnlocked);

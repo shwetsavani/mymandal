@@ -86,5 +86,6 @@ export const state = (partial: Partial<FinancialState>): FinancialState => ({
     waivers: [],
     auditLog: [],
     settings: { mandalStartYear: 2026, mandalStartMonth: 9 },
+    fines: [],
     ...partial,
 });

@@ -3,9 +3,10 @@ import { rupeesToPaise } from "../domain/money";
 import type { FinancialState, MandalSetup } from "../domain/types";
 
 export const BACKUP_FORMAT = "my-mandal-backup";
-export const BACKUP_FORMAT_VERSION = 1;
+/** 2 added rule fines; version 1 files have no "fines" list and restore with none. */
+export const BACKUP_FORMAT_VERSION = 2;
 
-export type BackupData = FinancialState;
+export type BackupData = Omit<FinancialState, "fines"> & { fines?: FinancialState["fines"] };
 
 export type MandalBackup = {
     format: typeof BACKUP_FORMAT;
@@ -16,7 +17,7 @@ export type MandalBackup = {
     source: "local" | "cloud-snapshot" | "legacy-cloud-mirror";
     /** Mandal details without PIN or any credential. */
     mandal: Pick<MandalSetup, "mandalName" | "adminName" | "mobile" | "email"> | null;
-    counts: { members: number; obligations: number; payments: number; validPayments: number; waivers: number };
+    counts: { members: number; obligations: number; payments: number; validPayments: number; waivers: number; fines?: number };
     /** Sum of actual amounts received on non-reversed payments, in paise. */
     totalReceivedPaise: number;
     checksum: string;
@@ -35,6 +36,7 @@ export const summarizeData = (data: BackupData) => {
             payments: data.payments.length,
             validPayments: validPayments.length,
             waivers: data.waivers.length,
+            fines: (data.fines ?? []).length,
         },
         totalReceivedPaise: validPayments.reduce((sum, p) => sum + paymentAmountPaise(p), 0),
     };
@@ -56,6 +58,7 @@ export const buildBackup = (params: {
         auditLog: params.state.auditLog,
         // The cloud owner uid is device binding, not financial data.
         settings: { ...params.state.settings, cloudOwnerUid: undefined },
+        fines: params.state.fines,
     };
     const summary = summarizeData(data);
     return {
@@ -185,6 +188,42 @@ export const validateBackupData = (data: unknown): { errors: string[]; warnings:
         if (!isDate(w.effectiveAt)) errors.push(`Waiver ${w.id} has an invalid date.`);
     });
 
+    if (d.fines !== undefined) {
+        if (!Array.isArray(d.fines)) {
+            errors.push(`"fines" must be a list.`);
+        } else {
+            const fineIds = new Set<string>();
+            const eventIds = new Set<string>();
+            d.fines.forEach((f, i) => {
+                if (!isNonEmptyString(f?.id)) {
+                    errors.push(`Rule fine #${i + 1} has no ID.`);
+                    return;
+                }
+                if (fineIds.has(f.id)) errors.push(`Duplicate rule fine ID ${f.id}.`);
+                fineIds.add(f.id);
+                if (!memberIds.has(f.memberId)) errors.push(`Rule fine ${f.id} refers to a missing member.`);
+                if (!isPaiseValue(f.amountPaise) || f.amountPaise <= 0) errors.push(`Rule fine ${f.id} has an invalid amount.`);
+                if (!isNonEmptyString(f.reason)) errors.push(`Rule fine ${f.id} has no reason.`);
+                if (!isDate(f.brokenAt)) errors.push(`Rule fine ${f.id} has an invalid date.`);
+                if (!Array.isArray(f.events)) {
+                    errors.push(`Rule fine ${f.id} has no payment list.`);
+                    return;
+                }
+                f.events.forEach((e, j) => {
+                    if (!isNonEmptyString(e?.id)) {
+                        errors.push(`Rule fine ${f.id} entry #${j + 1} has no ID.`);
+                        return;
+                    }
+                    if (eventIds.has(e.id)) errors.push(`Duplicate rule fine entry ID ${e.id}.`);
+                    eventIds.add(e.id);
+                    if (e.type !== "payment" && e.type !== "waiver") errors.push(`Rule fine entry ${e.id} has an unknown type.`);
+                    if (!isPaiseValue(e.amountPaise) || e.amountPaise <= 0) errors.push(`Rule fine entry ${e.id} has an invalid amount.`);
+                    if (!isDate(e.at)) errors.push(`Rule fine entry ${e.id} has an invalid date.`);
+                });
+            });
+        }
+    }
+
     if (members.length === 0) warnings.push("This backup contains no members.");
     if (payments.length === 0) warnings.push("This backup contains no payments.");
     return { errors, warnings };
@@ -249,6 +288,7 @@ export const parseAnyBackup = (json: string, appVersion: string): BackupValidati
             waivers: [],
             auditLog: [],
             settings: {},
+            fines: [],
         };
         const backup = buildBackup({
             state,
@@ -268,9 +308,10 @@ export const parseAnyBackup = (json: string, appVersion: string): BackupValidati
     return { ...validateBackup(parsed), legacyMirror: false };
 };
 
-/** A restore that would remove members or payments needs typed confirmation. */
+/** A restore that would remove members, payments or rule fines needs typed confirmation. */
 export const isDestructiveRestore = (current: FinancialState, incoming: BackupData): boolean =>
     incoming.members.length === 0 ||
     incoming.members.length < current.members.length ||
     incoming.payments.length < current.payments.length ||
-    incoming.obligations.length < current.obligations.length;
+    incoming.obligations.length < current.obligations.length ||
+    (incoming.fines ?? []).length < current.fines.length;

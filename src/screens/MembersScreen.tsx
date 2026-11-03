@@ -180,6 +180,18 @@ export default function MembersScreen() {
                                     }}
                                 />
                             ))}
+                            {closure.blockingFines.map((f) => (
+                                <Button
+                                    key={f.fineId}
+                                    size="small"
+                                    variant="secondary"
+                                    label={s.members.closeBlockedFine(state.fines.find((x) => x.id === f.fineId)?.reason ?? "", money(f.outstandingPaise))}
+                                    onPress={() => {
+                                        setClosing(null);
+                                        navigation.navigate("RuleFines");
+                                    }}
+                                />
+                            ))}
                         </>
                     )}
                 </Sheet>

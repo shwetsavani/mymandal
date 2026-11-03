@@ -18,6 +18,7 @@ import MembersScreen from "./src/screens/MembersScreen";
 import MemberMonthScreen from "./src/screens/MemberMonthScreen";
 import MonthlyPaymentsScreen from "./src/screens/MonthlyPaymentsScreen";
 import ReportsScreen from "./src/screens/ReportsScreen";
+import RuleFinesScreen from "./src/screens/RuleFinesScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import SetupScreen from "./src/screens/SetupScreen";
 import { DataErrorView } from "./src/screens/DataErrorScreen";
@@ -111,6 +112,7 @@ export default function App() {
                             <Stack.Screen name="Members" component={MembersScreen} />
                             <Stack.Screen name="AddMember" component={AddMemberScreen} />
                             <Stack.Screen name="EditMember" component={EditMemberScreen} />
+                            <Stack.Screen name="RuleFines" component={RuleFinesScreen} />
                             <Stack.Screen name="History" component={HistoryScreen} />
                             <Stack.Screen name="Reports" component={ReportsScreen} />
                             <Stack.Screen name="Export" component={ExportScreen} />

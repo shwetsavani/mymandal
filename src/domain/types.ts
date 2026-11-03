@@ -131,8 +131,42 @@ export type AuditEntry = {
     obligationId?: string;
     paymentId?: string;
     waiverId?: string;
+    fineId?: string;
     reason?: string;
     details?: string;
+};
+
+export type FineEvent = {
+    id: string;
+    type: "payment" | "waiver";
+    amountPaise: number;
+    /** Received date (payment) or effective date (waiver), ISO. */
+    at: string;
+    createdAt: string;
+    status?: "valid" | "reversed";
+    reversedAt?: string;
+    reversalReason?: string;
+    /** Payment note or waiver reason. */
+    note?: string;
+    idempotencyKey?: string;
+};
+
+/** A fine for breaking a Mandal rule. Late charges are computed from its events, never stored. */
+export type RuleFine = {
+    id: string;
+    memberId: string;
+    /** The rule that was broken. */
+    reason: string;
+    amountPaise: number;
+    /** When the rule was broken (ISO); this decides the payment deadline. */
+    brokenAt: string;
+    createdAt: string;
+    updatedAt: string;
+    status?: "active" | "cancelled";
+    cancelledAt?: string;
+    cancelReason?: string;
+    idempotencyKey?: string;
+    events: FineEvent[];
 };
 
 export type MandalSettings = {
@@ -161,6 +195,7 @@ export type FinancialState = {
     waivers: Waiver[];
     auditLog: AuditEntry[];
     settings: MandalSettings;
+    fines: RuleFine[];
 };
 
 /** A permanently deleted member with every record removed with it, kept so the deletion can be undone. */
@@ -171,6 +206,8 @@ export type DeletedMemberRecord = {
     obligations: MonthlyObligation[];
     payments: Payment[];
     waivers: Waiver[];
+    /** Absent in records deleted before rule fines existed. */
+    fines?: RuleFine[];
 };
 
 export const isPaymentValid = (payment: Payment): boolean => payment.status !== "reversed";

@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 
 import { isBackupStale, readBackupStatus, type BackupStatus } from "../backup/backupStatus";
 import { currentIstMonth, formatIstDateTime } from "../domain/calendar";
+import { sumFines, summarizeFines } from "../domain/fines";
 import type { MandalSetup } from "../domain/types";
 import { useStrings } from "../localization/strings";
 import type { Nav } from "../navigation/types";
@@ -38,6 +39,7 @@ export default function HomeScreen() {
             totals: monthTotals(rows),
             older: olderDues(state, asOf),
             review: needsReviewCount(state, asOf),
+            fines: sumFines(summarizeFines(state.fines, asOf)),
         };
     }, [state, asOf]);
 
@@ -80,6 +82,11 @@ export default function HomeScreen() {
                     <Row label={s.money.penaltyOutstanding} value={money(data.older.totals.penaltyOutstandingPaise)} />
                 </Card>
             ) : null}
+            {data.fines.outstandingPaise > 0 ? (
+                <Card title={s.fines.outstandingTitle} tone="danger">
+                    <Note tone="danger">{s.fines.outstandingLine(data.fines.unpaidCount, money(data.fines.outstandingPaise))}</Note>
+                </Card>
+            ) : null}
             {data.review > 0 ? (
                 <Card tone="warning">
                     <Note tone="warning">{s.home.needsReview(data.review)}</Note>
@@ -95,7 +102,10 @@ export default function HomeScreen() {
                 <View style={{ flex: 1 }}><Button variant="secondary" label={s.home.reports} onPress={() => navigation.navigate("Reports")} /></View>
                 <View style={{ flex: 1 }}><Button variant="secondary" label={s.home.export} onPress={() => navigation.navigate("Export")} /></View>
             </View>
-            <Button variant="secondary" label={s.home.settings} onPress={() => navigation.navigate("Settings")} />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}><Button variant="secondary" label={s.home.fines} onPress={() => navigation.navigate("RuleFines")} /></View>
+                <View style={{ flex: 1 }}><Button variant="secondary" label={s.home.settings} onPress={() => navigation.navigate("Settings")} /></View>
+            </View>
         </Screen>
     );
 }
