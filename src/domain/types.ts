@@ -169,12 +169,22 @@ export type RuleFine = {
     events: FineEvent[];
 };
 
+/** Custom installment due day for one Mandal month. Late charges use every-5-days from the next day. */
+export type MonthDueDay = {
+    year: number;
+    month: number;
+    /** Calendar day (1..days in that month). Pay with no late charge through this day. */
+    dueDay: number;
+};
+
 export type MandalSettings = {
     mandalStartYear?: number;
     mandalStartMonth?: number;
     /** Firebase uid that owns cloud backups for this phone. */
     cloudOwnerUid?: string;
     migratedAt?: string;
+    /** Per-month installment due days. Months not listed keep the default (15th) calendar. */
+    monthDueDays?: MonthDueDay[];
 };
 
 export type MandalSetup = {

@@ -36,8 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# local financial exports (personal data, never commit)
+# local financial exports and phone backups (personal data, never commit)
 /exports
+/safe-backups
 
 # generated native folders
 /ios

@@ -7,13 +7,14 @@ import { Alert, Switch, View } from "react-native";
 import type { BackupValidation } from "../backup/backupFormat";
 import { readBackupStatus, type BackupStatus } from "../backup/backupStatus";
 import { APP_VERSION, createAndShareLocalBackup, pickBackupFile } from "../backup/localBackup";
-import { addMonths, currentIstMonth, formatIstDateTime, type YearMonth } from "../domain/calendar";
+import { addMonths, currentIstMonth, daysInMonth, formatIstDate, formatIstDateTime, installmentDueInstant, type YearMonth } from "../domain/calendar";
+import { dueDayForMonth, monthDueDayOverride } from "../domain/dueDays";
 import type { MandalSetup } from "../domain/types";
 import { useLanguage } from "../localization/LanguageContext";
 import { useStrings } from "../localization/strings";
 import type { Nav } from "../navigation/types";
 import { checkPin, isValidPinFormat, setNewPin } from "../security/pinVerifier";
-import { submitMandalStart, submitSetupInfo } from "../services/financeService";
+import { submitClearMonthDueDay, submitMandalStart, submitMonthDueDay, submitSetupInfo } from "../services/financeService";
 import { KEYS } from "../storage/keys";
 import { readSetup } from "../storage/repository";
 import { Button, Card, Field, Loading, MonthSelector, Note, Row, Screen, Sheet } from "../ui/components";
@@ -24,11 +25,13 @@ import { CloudBackupSection } from "./settings/CloudBackupSection";
 import { ReminderSection } from "./settings/ReminderSection";
 import { DataErrorView } from "./DataErrorScreen";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export default function SettingsScreen() {
     const s = useStrings();
     const { language, changeLanguage } = useLanguage();
     const navigation = useNavigation<Nav>();
-    const { state, error, reload } = useFinance();
+    const { state, asOf, error, reload } = useFinance();
     const [setup, setSetup] = useState<MandalSetup | null>(null);
     const [info, setInfo] = useState({ mandalName: "", adminName: "", mobile: "" });
     const [biometric, setBiometric] = useState(false);
@@ -38,6 +41,13 @@ export default function SettingsScreen() {
     const [busy, setBusy] = useState<string | null>(null);
     const [restore, setRestore] = useState<BackupValidation | null>(null);
     const [startPick, setStartPick] = useState<YearMonth>(() => addMonths(currentIstMonth(), -1));
+    const currentMonth = currentIstMonth(asOf);
+    const storedDue = state ? monthDueDayOverride(state.settings, currentMonth) : null;
+    const [dueDayText, setDueDayText] = useState("15");
+
+    React.useEffect(() => {
+        setDueDayText(String(storedDue ?? dueDayForMonth(state?.settings, currentMonth)));
+    }, [storedDue, state?.settings, currentMonth.year, currentMonth.month]);
 
     const refreshLocal = useCallback(() => {
         readSetup().then((value) => {
@@ -119,6 +129,58 @@ export default function SettingsScreen() {
                         <Button size="small" label={s.common.save} busy={busy === "start"} onPress={() => withBusy("start", async () => { await submitMandalStart(startPick); })} />
                     </>
                 )}
+            </Card>
+
+            <Card title={s.settings.dueDay}>
+                <Row
+                    label={s.monthLabel(currentMonth.year, currentMonth.month)}
+                    value={
+                        storedDue === null
+                            ? s.settings.dueDayDefault
+                            : s.settings.dueDayCustom(
+                                  storedDue,
+                                  formatIstDate(installmentDueInstant(currentMonth, { kind: "every5", dueDay: storedDue }) + DAY_MS)
+                              )
+                    }
+                />
+                <Note>{s.settings.dueDayHint}</Note>
+                <Field
+                    label={`${s.settings.dueDayLabel} (1–${daysInMonth(currentMonth.year, currentMonth.month)})`}
+                    value={dueDayText}
+                    onChangeText={setDueDayText}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                />
+                <Button
+                    size="small"
+                    label={s.settings.dueDaySave}
+                    busy={busy === "due"}
+                    onPress={() =>
+                        withBusy("due", async () => {
+                            const day = Number(dueDayText.trim());
+                            if (!Number.isInteger(day) || day < 1 || day > daysInMonth(currentMonth.year, currentMonth.month)) {
+                                throw new Error(s.settings.dueDayInvalid);
+                            }
+                            await submitMonthDueDay(day);
+                            Alert.alert(s.settings.dueDaySaved);
+                        })
+                    }
+                />
+                {storedDue !== null ? (
+                    <Button
+                        size="small"
+                        variant="secondary"
+                        label={s.settings.dueDayClear}
+                        busy={busy === "dueClear"}
+                        onPress={() =>
+                            withBusy("dueClear", async () => {
+                                await submitClearMonthDueDay();
+                                setDueDayText("15");
+                                Alert.alert(s.settings.dueDayCleared);
+                            })
+                        }
+                    />
+                ) : null}
             </Card>
 
             <Card title={s.settings.security}>

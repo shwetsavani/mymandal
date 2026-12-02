@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 
 import { compareYearMonth, currentIstMonth, formatIstDate, formatIstDateTime, istParts, parseIstDateTime } from "../domain/calendar";
+import { monthPenaltySchedule } from "../domain/dueDays";
 import { computeObligation, paymentAmountPaise, type ObligationSummary } from "../domain/financeEngine";
 import { paiseToPlain, parseRupeeInput } from "../domain/money";
 import { FinanceError, findObligation, previewMonthReset, summarize } from "../domain/operations";
@@ -269,8 +270,17 @@ function ActionSheet(props: {
     const receivedAt = parseIstDateTime(dateText, timeText);
     const obligation = props.state.obligations.find((o) => o.id === summary.obligationId)!;
     const atDate = useMemo(
-        () => (receivedAt !== null ? computeObligation({ obligation, payments: props.state.payments, waivers: props.state.waivers, asOf: receivedAt }) : null),
-        [receivedAt, obligation, props.state]
+        () =>
+            receivedAt !== null
+                ? computeObligation({
+                      obligation,
+                      payments: props.state.payments,
+                      waivers: props.state.waivers,
+                      asOf: receivedAt,
+                      schedule: monthPenaltySchedule(props.state.settings, props.ym),
+                  })
+                : null,
+        [receivedAt, obligation, props.state, props.ym]
     );
 
     const run = async (task: () => Promise<unknown>) => {

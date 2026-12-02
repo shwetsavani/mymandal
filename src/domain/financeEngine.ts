@@ -1,4 +1,4 @@
-import { istInstant, nextPenaltyBoundary, penaltyBoundaries, toMillis, type YearMonth } from "./calendar";
+import { istInstant, nextPenaltyBoundary, penaltyBoundaries, toMillis, type PenaltySchedule, type YearMonth } from "./calendar";
 import { rupeesToPaise, type Paise } from "./money";
 import { isPaymentValid, isWaiverValid, type MonthlyObligation, type Payment, type Waiver } from "./types";
 
@@ -98,8 +98,11 @@ export const computeObligation = (params: {
     payments: Payment[];
     waivers: Waiver[];
     asOf: number;
+    /** Defaults to the classic 15th / 16-21-26 calendar when omitted. */
+    schedule?: PenaltySchedule;
 }): ObligationSummary => {
     const { obligation, asOf } = params;
+    const schedule = params.schedule ?? { kind: "classic" };
     const ym: YearMonth = { year: obligation.year, month: obligation.month };
     const installmentPaise = obligationInstallmentPaise(obligation);
     const monthStartsAt = istInstant(ym.year, ym.month, 1);
@@ -117,7 +120,7 @@ export const computeObligation = (params: {
         .filter((event) => event.at <= asOf)
         .sort((a, b) => a.at - b.at || a.order - b.order);
 
-    const boundaries = penaltyBoundaries(ym, asOf);
+    const boundaries = penaltyBoundaries(ym, asOf, schedule);
     let boundaryIndex = 0;
 
     let principal = installmentPaise;
@@ -252,7 +255,7 @@ export const computeObligation = (params: {
 
     let nextBoundary: ObligationSummary["nextBoundary"] = null;
     if (reliable && totalOutstanding > 0) {
-        const at = nextPenaltyBoundary(ym, asOf);
+        const at = nextPenaltyBoundary(ym, asOf, schedule);
         if (at !== null) nextBoundary = { at, chargePaise: boundaryCharge(principal, penalty) };
     }
 

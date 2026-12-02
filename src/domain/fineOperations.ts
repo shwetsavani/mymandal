@@ -108,12 +108,12 @@ export const recordFinePayment = (
     if (input.receivedAt < toMillis(fine.brokenAt)) {
         throw new FinanceError("before_fine", "The received date is before the rule was broken.");
     }
-    const atReceipt = computeFine(fine, input.receivedAt);
+    const atReceipt = computeFine(fine, input.receivedAt, state.settings);
     if (input.amountPaise > atReceipt.outstandingPaise) {
         throw new FinanceError("fine_exceeds", "Amount is more than the fine outstanding on that date.");
     }
     const asOf = Math.max(now, input.receivedAt);
-    const before = computeFine(fine, asOf);
+    const before = computeFine(fine, asOf, state.settings);
     const nowIso = new Date(now).toISOString();
     const event: FineEvent = {
         id: newId(),
@@ -126,7 +126,7 @@ export const recordFinePayment = (
         idempotencyKey: input.idempotencyKey,
     };
     const updated: RuleFine = { ...fine, events: [...fine.events, event], updatedAt: nowIso };
-    const after = computeFine(updated, asOf);
+    const after = computeFine(updated, asOf, state.settings);
     if (after.issues.some((issue) => !before.issues.includes(issue))) {
         throw new FinanceError("inconsistent", "This payment would make a later payment or waiver larger than the balance. Check the date.");
     }
@@ -158,7 +158,7 @@ export const waiveFine = (state: FinancialState, input: FineWaiverInput, now: nu
     const why = requireReason(input.reason);
     const fine = requireActiveFine(state, input.fineId);
     if (!isValidPaise(input.amountPaise) || input.amountPaise <= 0) throw new FinanceError("invalid_amount", "Enter an amount to waive.");
-    const current = computeFine(fine, now);
+    const current = computeFine(fine, now, state.settings);
     if (input.amountPaise > current.outstandingPaise) {
         throw new FinanceError("fine_exceeds", "Waiver is more than the fine outstanding.");
     }

@@ -3,6 +3,7 @@ import {
     addMember,
     addWaiver,
     cancelInstallmentChange,
+    clearCurrentMonthDueDay,
     closeMembership,
     correctPaymentDate,
     deleteMemberPermanently,
@@ -15,6 +16,7 @@ import {
     restoreDeletedMember,
     reverseWaiver,
     scheduleInstallmentChange,
+    setMonthDueDay,
     setPaymentAllocation,
     updateMemberDetails,
     type NewMemberInput,
@@ -142,6 +144,12 @@ export const submitMandalStart = (ym: YearMonth) =>
         }
         return { state: { ...state, settings: { ...state.settings, mandalStartYear: ym.year, mandalStartMonth: ym.month } }, result: true };
     });
+
+export const submitMonthDueDay = (dueDay: number) =>
+    mutateFinancialState("month-due-day", (state) => ({ state: setMonthDueDay(state, dueDay, Date.now()), result: true }));
+
+export const submitClearMonthDueDay = () =>
+    mutateFinancialState("clear-month-due-day", (state) => ({ state: clearCurrentMonthDueDay(state, Date.now()), result: true }));
 
 /** Updates Mandal details (never the PIN) as one journaled write. */
 export const submitSetupInfo = (info: Pick<MandalSetup, "mandalName" | "adminName" | "mobile">) =>

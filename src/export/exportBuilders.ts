@@ -228,7 +228,7 @@ export const scopeFines = (state: FinancialState, scope: ExportScope, asOf: numb
             return inScope(scope, { year: p.year, month: p.month });
         })
         .sort((a, b) => Date.parse(a.brokenAt) - Date.parse(b.brokenAt))
-        .map((fine) => ({ fine, summary: computeFine(fine, asOf), member: names.get(fine.memberId) ?? fine.memberId }));
+        .map((fine) => ({ fine, summary: computeFine(fine, asOf, state.settings), member: names.get(fine.memberId) ?? fine.memberId }));
 };
 
 const fineStatus = (s: AppStrings, status: FineSummary["status"]) => (status === "cancelled" ? s.fines.cancelled : s.status[status]);

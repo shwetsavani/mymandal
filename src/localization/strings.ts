@@ -172,7 +172,7 @@ const en = {
         amount: "Fine amount (₹)",
         brokenDate: "Date the rule was broken (DD/MM/YYYY)",
         rulesNote:
-            "Pay by the 15th. If any part is unpaid, ₹50 is added on the 16th, 21st and 26th, then on the 1st, 6th, 11th, 16th, 21st and 26th of every later month, until fully paid.",
+            "Pay by that month's installment due day (default 15th). If any part is unpaid, ₹50 is added the next day and every 5 days after that when the month has a custom due day; otherwise the usual 16th / 21st / 26th calendar is used.",
         none: "No rule fines yet.",
         brokenOn: "Rule broken on",
         dueBy: (date: string) => `Pay by ${date}`,
@@ -238,6 +238,17 @@ const en = {
         invalidBackup: "Backup file is not valid",
         backupSaved: "Backup file created. Save it somewhere safe (Drive, email to yourself, computer).",
         startMonth: "Mandal start month",
+        dueDay: "This month's installment due day",
+        dueDayLabel: "Due day",
+        dueDayHint:
+            "Everyone can pay this month's installment with no late charge through this day. Late charges start the next day, then every 5 days, until paid. Rule fines for this month use the same day. Past months cannot be changed.",
+        dueDayDefault: "Using default: 15th (classic late-charge calendar)",
+        dueDayCustom: (day: number, next: string) => `Due on the ${day}. First late charge on ${next}.`,
+        dueDaySave: "Save due day",
+        dueDayClear: "Use default 15th",
+        dueDaySaved: "This month's due day saved.",
+        dueDayCleared: "This month now uses the default 15th.",
+        dueDayInvalid: "Enter a valid day for this month.",
         about: "About",
         securityNotes:
             "Your PIN is stored only as a salted, slowed hash in the phone's secure storage. Anyone with full access to an unlocked phone, or who can clear app data, can bypass local protection. Keep your phone locked.",
@@ -474,7 +485,7 @@ const gu: Strings = {
         amount: "દંડની રકમ (₹)",
         brokenDate: "નિયમ તોડ્યાની તારીખ (DD/MM/YYYY)",
         rulesNote:
-            "15 તારીખ સુધીમાં ચૂકવો. કોઈ ભાગ બાકી રહે તો 16, 21 અને 26 તારીખે, પછી દરેક આગામી મહિનાની 1, 6, 11, 16, 21 અને 26 તારીખે ₹50 ઉમેરાશે, પૂરું ચૂકવાય ત્યાં સુધી.",
+            "તે મહિનાની હપ્તાની નિયત તારીખ સુધીમાં ચૂકવો (મૂળ 15). કોઈ ભાગ બાકી રહે અને મહિને કસ્ટમ તારીખ હોય તો આગલા દિવસથી દર 5 દિવસે ₹50 ઉમેરાશે; નહીં તો જૂની 16 / 21 / 26 કેલેન્ડર વપરાશે.",
         none: "હજી કોઈ નિયમ દંડ નથી.",
         brokenOn: "નિયમ તોડ્યાની તારીખ",
         dueBy: (date) => `${date} સુધીમાં ચૂકવો`,
@@ -540,6 +551,17 @@ const gu: Strings = {
         invalidBackup: "બેકઅપ ફાઇલ માન્ય નથી",
         backupSaved: "બેકઅપ ફાઇલ બની. તેને સુરક્ષિત જગ્યાએ સાચવો (Drive, ઈમેઇલ, કમ્પ્યુટર).",
         startMonth: "મંડળનો શરૂઆતનો મહિનો",
+        dueDay: "આ મહિનાની હપ્તાની નિયત તારીખ",
+        dueDayLabel: "નિયત તારીખ (દિવસ)",
+        dueDayHint:
+            "આ મહિનાનો હપ્તો આ તારીખ સુધીમાં વિના દંડે ચૂકવી શકાય. આગલા દિવસથી દર 5 દિવસે મોડો ચાર્જ લાગશે, પૂરું ચૂકવાય ત્યાં સુધી. આ મહિનાના નિયમ દંડ પણ એ જ તારીખ વાપરે છે. જૂના મહિના બદલી શકાતા નથી.",
+        dueDayDefault: "મૂળ: 15 તારીખ (જૂની મોડા ચાર્જ કેલેન્ડર)",
+        dueDayCustom: (day, next) => `નિયત ${day}. પહેલો મોડો ચાર્જ ${next}.`,
+        dueDaySave: "નિયત તારીખ સાચવો",
+        dueDayClear: "મૂળ 15 વાપરો",
+        dueDaySaved: "આ મહિનાની નિયત તારીખ સાચવાઈ.",
+        dueDayCleared: "આ મહિનો હવે મૂળ 15 વાપરે છે.",
+        dueDayInvalid: "આ મહિના માટે માન્ય દિવસ દાખલ કરો.",
         about: "વિશે",
         securityNotes:
             "તમારો PIN ફક્ત salted, ધીમા hash તરીકે ફોનના સુરક્ષિત સ્ટોરેજમાં રહે છે. અનલોક ફોનની પૂરી ઍક્સેસ ધરાવનાર અથવા એપ ડેટા સાફ કરી શકનાર સ્થાનિક સુરક્ષા ટાળી શકે છે. ફોન લોક રાખો.",

@@ -3,7 +3,8 @@ import React, { useCallback, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
 import { isBackupStale, readBackupStatus, type BackupStatus } from "../backup/backupStatus";
-import { currentIstMonth, formatIstDateTime } from "../domain/calendar";
+import { currentIstMonth, formatIstDate, formatIstDateTime, installmentDueInstant } from "../domain/calendar";
+import { monthDueDayOverride } from "../domain/dueDays";
 import { sumFines, summarizeFines } from "../domain/fines";
 import type { MandalSetup } from "../domain/types";
 import { useStrings } from "../localization/strings";
@@ -39,7 +40,8 @@ export default function HomeScreen() {
             totals: monthTotals(rows),
             older: olderDues(state, asOf),
             review: needsReviewCount(state, asOf),
-            fines: sumFines(summarizeFines(state.fines, asOf)),
+            fines: sumFines(summarizeFines(state.fines, asOf, state.settings)),
+            dueDay: monthDueDayOverride(state.settings, current),
         };
     }, [state, asOf]);
 
@@ -63,6 +65,14 @@ export default function HomeScreen() {
                     {s.home.thisMonth}: {s.monthLabel(data.current.year, data.current.month)}
                 </Text>
                 <Note>{s.common.asOf(formatIstDateTime(asOf))}</Note>
+                {data.dueDay !== null ? (
+                    <Note>
+                        {s.settings.dueDayCustom(
+                            data.dueDay,
+                            formatIstDate(installmentDueInstant(data.current, { kind: "every5", dueDay: data.dueDay }) + 24 * 60 * 60 * 1000)
+                        )}
+                    </Note>
+                ) : null}
                 <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
                     <View style={{ flex: 1 }}>
                         <Row label={s.home.paidCount} value={`${paid}/${data.rows.length}`} tone="success" />

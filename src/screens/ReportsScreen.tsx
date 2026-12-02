@@ -33,7 +33,7 @@ export default function ReportsScreen() {
             if (parts.year !== year) continue;
             cashByCollectionMonth.set(parts.month, (cashByCollectionMonth.get(parts.month) ?? 0) + paymentAmountPaise(p));
         }
-        const fines = sumFines(state.fines.filter((f) => istParts(f.brokenAt).year === year).map((f) => computeFine(f, asOf)));
+        const fines = sumFines(state.fines.filter((f) => istParts(f.brokenAt).year === year).map((f) => computeFine(f, asOf, state.settings)));
         return { yearTotals: sumSummaries(summaries), byMonth, fines, cashByCollectionMonth: [...cashByCollectionMonth.entries()].sort((a, b) => a[0] - b[0]) };
     }, [state, year, asOf]);
 

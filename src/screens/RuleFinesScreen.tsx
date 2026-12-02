@@ -56,7 +56,11 @@ export default function RuleFinesScreen() {
     const data = useMemo(() => {
         if (!state) return null;
         const names = new Map(state.members.map((m) => [m.id, m.name]));
-        const items = state.fines.map((fine) => ({ fine, summary: computeFine(fine, asOf), name: names.get(fine.memberId) ?? fine.memberId }));
+        const items = state.fines.map((fine) => ({
+            fine,
+            summary: computeFine(fine, asOf, state.settings),
+            name: names.get(fine.memberId) ?? fine.memberId,
+        }));
         const open = items
             .filter((x) => x.summary.outstandingPaise > 0 || x.summary.status === "needs_review")
             .sort((a, b) => a.summary.dueDate - b.summary.dueDate || a.name.localeCompare(b.name));
@@ -189,7 +193,7 @@ function FineSheet(props: { s: AppStrings; action: Action; state: FinancialState
     const [timeText, setTimeText] = useState(nowTimeText);
     const [amount, setAmount] = useState(() => {
         if (action.kind === "add") return plain(DEFAULT_FINE_PAISE);
-        if (action.kind === "pay" || action.kind === "waive") return plain(computeFine(action.fine, props.asOf).outstandingPaise);
+        if (action.kind === "pay" || action.kind === "waive") return plain(computeFine(action.fine, props.asOf, props.state.settings).outstandingPaise);
         return "";
     });
     const [reason, setReason] = useState("");
@@ -244,7 +248,7 @@ function FineSheet(props: { s: AppStrings; action: Action; state: FinancialState
 
     if (action.kind === "pay") {
         const receivedAt = parseIstDateTime(dateText, timeText);
-        const atDate = receivedAt !== null ? computeFine(action.fine, receivedAt) : null;
+        const atDate = receivedAt !== null ? computeFine(action.fine, receivedAt, props.state.settings) : null;
         const submit = () => {
             if (receivedAt === null) return Alert.alert(s.common.error, s.memberMonth.invalidDate);
             const amountPaise = parseRupeeInput(amount);
@@ -278,7 +282,7 @@ function FineSheet(props: { s: AppStrings; action: Action; state: FinancialState
     }
 
     if (action.kind === "waive") {
-        const current = computeFine(action.fine, props.asOf);
+        const current = computeFine(action.fine, props.asOf, props.state.settings);
         const submit = () => {
             const amountPaise = parseRupeeInput(amount);
             if (amountPaise === null || amountPaise <= 0) return Alert.alert(s.common.error, s.memberMonth.invalidAmount);

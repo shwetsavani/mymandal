@@ -36,6 +36,16 @@ describe("app variants", () => {
         expect(config.extra.eas.projectId).toBe(appJson.expo.extra.eas.projectId);
         expect(config.extra.appVariant).toBe("development");
     });
+
+    test("preview variant is a standalone APK package next to production", () => {
+        process.env.APP_VARIANT = "preview";
+        const config = appConfig({ config: appJson.expo });
+        expect(config.android.package).toBe("com.savani.mymandal.preview");
+        expect(config.android.package).not.toBe(appJson.expo.android.package);
+        expect(config.name).toBe("My Mandal");
+        expect(config.extra.appVariant).toBe("preview");
+        expect(config.extra.eas.projectId).toBe(appJson.expo.extra.eas.projectId);
+    });
 });
 
 describe("cloud writes in development", () => {

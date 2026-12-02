@@ -1,4 +1,5 @@
 import { addMonths, compareYearMonth, currentIstMonth, istInstant, monthIndex, toMillis, type YearMonth } from "./calendar";
+import { canEditMonthDueDay, clearMonthDueDay, isValidDueDay, monthPenaltySchedule, upsertMonthDueDay } from "./dueDays";
 import { computeObligation, hasExplicitAllocation, paymentAmountPaise, type ObligationSummary } from "./financeEngine";
 import { computeFine, type FineSummary } from "./fines";
 import { installmentForMonth, memberObligationStart, pendingInstallmentChange, promotePendingInstallment } from "./installments";
@@ -57,7 +58,13 @@ export const findObligation = (state: FinancialState, memberId: string, ym: Year
     state.obligations.find((o) => o.memberId === memberId && o.year === ym.year && o.month === ym.month) ?? null;
 
 export const summarize = (state: FinancialState, obligation: MonthlyObligation, asOf: number): ObligationSummary =>
-    computeObligation({ obligation, payments: state.payments, waivers: state.waivers, asOf });
+    computeObligation({
+        obligation,
+        payments: state.payments,
+        waivers: state.waivers,
+        asOf,
+        schedule: monthPenaltySchedule(state.settings, obligation),
+    });
 
 const lastObligationMonth = (member: Member): YearMonth | null =>
     isMemberClosed(member) && member.closedThroughYear && member.closedThroughMonth
@@ -712,7 +719,7 @@ export const checkMembershipClosure = (state: FinancialState, memberId: string, 
     const blocking = summaries.filter((s) => s.totalOutstandingPaise > 0 || !s.reliable || s.issues.length > 0);
     const blockingFines = generated.fines
         .filter((f) => f.memberId === memberId)
-        .map((f) => computeFine(f, now))
+        .map((f) => computeFine(f, now, generated.settings))
         .filter((f) => f.outstandingPaise > 0 || f.status === "needs_review");
     const current = currentIstMonth(now);
     const lastMonth = own.reduce<YearMonth>((max, o) => (compareYearMonth(o, max) > 0 ? { year: o.year, month: o.month } : max), current);
@@ -936,3 +943,52 @@ export const summarizeAll = (state: FinancialState, asOf: number): ObligationSum
     state.obligations.map((o) => summarize(state, o, asOf));
 
 export const monthStartInstant = (ym: YearMonth): number => istInstant(ym.year, ym.month, 1);
+
+/**
+ * Sets the installment due day for the current India month (all members).
+ * Late charges then start the next day and continue every 5 days. Rule fines
+ * for that month use the same due day. Past months cannot be changed.
+ */
+export const setMonthDueDay = (state: FinancialState, dueDay: number, now: number): FinancialState => {
+    const ym = currentIstMonth(now);
+    if (!canEditMonthDueDay(ym, now)) {
+        throw new FinanceError("past_month", "Only this month's installment due day can be changed.");
+    }
+    if (!isValidDueDay(ym, dueDay)) {
+        throw new FinanceError("invalid_due_day", "Enter a valid day for this month.");
+    }
+    const existing = state.settings.monthDueDays?.find((e) => e.year === ym.year && e.month === ym.month);
+    if (existing?.dueDay === dueDay) return state;
+    const settings = upsertMonthDueDay(state.settings, { ...ym, dueDay });
+    return {
+        ...state,
+        settings,
+        auditLog: [
+            ...state.auditLog,
+            audit(
+                {
+                    action: "month_due_day_set",
+                    details: `${ym.month}/${ym.year} due day ${existing ? `${existing.dueDay} -> ` : ""}${dueDay}; late charges from the next day every 5 days`,
+                },
+                now
+            ),
+        ],
+    };
+};
+
+/** Clears a custom due day so the month returns to the default 15th / classic calendar. */
+export const clearCurrentMonthDueDay = (state: FinancialState, now: number): FinancialState => {
+    const ym = currentIstMonth(now);
+    if (!canEditMonthDueDay(ym, now)) {
+        throw new FinanceError("past_month", "Only this month's installment due day can be changed.");
+    }
+    if (!state.settings.monthDueDays?.some((e) => e.year === ym.year && e.month === ym.month)) return state;
+    return {
+        ...state,
+        settings: clearMonthDueDay(state.settings, ym),
+        auditLog: [
+            ...state.auditLog,
+            audit({ action: "month_due_day_cleared", details: `${ym.month}/${ym.year} returned to default due day 15` }, now),
+        ],
+    };
+};
