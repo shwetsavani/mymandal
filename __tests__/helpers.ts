@@ -7,7 +7,7 @@ export const resetStores = async (): Promise<void> => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     (require("expo-secure-store").__store as Map<string, string>).clear();
 };
-
+ 
 export const dumpStorage = async (): Promise<Record<string, string | null>> => {
     const keys = await AsyncStorage.getAllKeys();
     const pairs = await AsyncStorage.multiGet(keys);
